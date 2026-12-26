@@ -48,7 +48,10 @@ class Desktop(Gtk.Application):
             return
         self.win=Gtk.ApplicationWindow(application=self,title="Codex Lens · Demo" if DEMO else "Codex Lens")
         self.win.set_wmclass("codex-lens","CodexLens")
-        self.win.set_icon_from_file(str(ROOT/"ledger.svg"))
+        try:
+            self.win.set_icon_from_file(str(ROOT/"ledger.svg"))
+        except GLib.Error:
+            self.win.set_icon_name("codex-lens")
         display=Gdk.Display.get_default()
         area=(display.get_primary_monitor() or display.get_monitor(0)).get_workarea()
         self.win.set_default_size(min(1480,int(area.width*.93)),min(980,int(area.height*.90)))

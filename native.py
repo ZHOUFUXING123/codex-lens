@@ -25,23 +25,36 @@ def page():
     html = read("desktop.html").replace("script-src ledger:", f"script-src 'nonce-{nonce}' 'unsafe-eval'")
     html = html.replace('<link rel="stylesheet" href="app.css">', '<style>'+read("app.css")+'</style>')
     desktop = read("desktop.js").replace("window.webkit.messageHandlers.ledger",
-                                         "{postMessage: msg => api.post(msg)}")
+                                         "{postMessage: send}")
     # The script is static. All log data crosses the bridge as JSON values, never code.
     script = """
     window.addEventListener('pywebviewready', async () => {
-      try {
-        const api = window.pywebview.api;
+      const api = window.pywebview.api;
+      const template = document.body.cloneNode(true);
+      template.querySelectorAll('script').forEach(s=>s.remove());
+      const timers = [];
+      const setInterval = (...args) => timers.push(window.setInterval(...args));
+      const send = async msg => {
+        const action = await api.post(msg);
+        if (action==='refresh') await renderSnapshot();
+        if (action==='testRefresh') document.getElementById('refresh-button').click();
+        if (action==='testDone') window.__lensSmokeDone=true;
+      };
+      async function renderSnapshot() {
+       try {
         const count = await api.scan();
         const parts = [];
         for (let i=0; i<count; i++) parts.push(await api.part(i));
         const snapshot = JSON.parse(parts.join(''));
         parts.length = 0;
+        timers.splice(0).forEach(id => window.clearInterval(id));
+        document.body.replaceWith(template.cloneNode(true));
         window.__LEDGER_DATA__ = snapshot.data;
         window.__CODEX_QUOTA_SNAPSHOT__ = snapshot.data.quota;
         window.previousView = snapshot.previous;
         window.zoomPct = snapshot.zoom;
         document.documentElement.style.zoom = snapshot.zoom+'%';
-        window.addEventListener('keydown', e => {
+        document.body.addEventListener('keydown', e => {
           const mod = e.ctrlKey || e.metaKey;
           if (mod && ['=', '+', '-', '0'].includes(e.key)) {
             e.preventDefault();
@@ -51,12 +64,15 @@ def page():
             document.getElementById('refresh-button').click();
           }
         });
-    """ + desktop + "\nwindow.probeUpdate=probeUpdate;\n" + read('app.js') + """
+    """ + desktop + "\nwindow.probeUpdate=probeUpdate;\n" + read('app.js').replace('document.addEventListener(', 'document.body.addEventListener(') + """
         document.querySelector('#startup').remove();
       } catch (err) {
+        if (!document.querySelector('#startup')) {window.refreshFailed?.(); return;}
         document.querySelector('#startup').textContent='无法加载用量，请重新打开应用。 / Could not load usage. Reopen Codex Lens.';
         console.error(err);
       }
+      }
+      await renderSnapshot();
     }, {once:true});
     """
     head = html.split('<!-- The GTK host')[0]
@@ -101,10 +117,12 @@ class Bridge:
         if d.get("ready"):
             if SMOKE:
                 if self._previous is None:
-                    self._window.evaluate_js("document.getElementById('refresh-button').click()")
+                    print('Smoke: first render',flush=True)
+                    return 'testRefresh'
                 else:
                     self._ok = d["tasks"] > 0 and d["screen"] == self._previous["state"]["screen"]
-                    self._window.destroy()
+                    print('Smoke: refreshed',self._ok,flush=True)
+                    return 'testDone'
         elif d.get("zoom") in (-1,0,1):
             self._zoom = max(90,min(160,self._zoom+10*d['zoom'])) if d['zoom'] else 100
             self._window.evaluate_js("document.getElementById('normal').textContent="
@@ -120,7 +138,7 @@ class Bridge:
                 self._window.evaluate_js("window.refreshFailed?.()")
                 return
             self._previous = d
-            self._window.load_html(page())
+            return 'refresh'
         elif d.get("probe") in ("manual","offline") and self._lock.acquire(False):
             self._cancel = threading.Event()
             try:
@@ -151,6 +169,17 @@ if __name__ == "__main__":
         if bridge._cancel:
             bridge._cancel.set()
     bridge._window.events.closed += cancel
-    webview.start(gui="edgechromium" if os.name=="nt" else "cocoa",private_mode=True)
+    def smoke():
+        import time
+        # Close only after WebKit has acknowledged the final bridge reply.
+        for _ in range(220):
+            time.sleep(.25)
+            if bridge._window.evaluate_js("window.__lensSmokeDone === true"):
+                break
+        else:
+            bridge._ok = False
+        bridge._window.destroy()
+
+    webview.start(smoke if SMOKE else None,gui="edgechromium" if os.name=="nt" else "cocoa",private_mode=True)
     if SMOKE:
         sys.exit(0 if bridge._ok else 1)

@@ -2,7 +2,7 @@ name: Desktop release
 on:
   push:
     branches: [main]
-    paths: ['packaging/RELEASE']
+    paths: ['packaging/RELEASE', 'packaging/build.py']
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
+        os: [ubuntu-24.04, windows-2025, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -39,7 +39,7 @@ jobs:
           /usr/bin/python3 -B -m unittest discover -s tests
           /usr/bin/python3 packaging/build.py
           sudo apt-get install -y ./dist/*.deb
-          xvfb-run -a -s "-screen 0 1600x1000x24" /usr/bin/codex-lens --smoke
+          timeout 100s xvfb-run -a -s "-screen 0 1600x1000x24" /usr/bin/codex-lens --smoke
           sudo apt-get remove -y codex-lens
       - name: Ensure Inno Setup is present
         if: runner.os == 'Windows'

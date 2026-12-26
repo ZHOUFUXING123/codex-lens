@@ -73,7 +73,7 @@ Architecture: all
 Installed-Size: {size}
 Maintainer: Codex Lens contributors <ZHOUFUXING123@users.noreply.github.com>
 Homepage: https://github.com/ZHOUFUXING123/codex-lens
-Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, zstd
+Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, librsvg2-common, zstd
 Description: Local Codex token and quota dashboard
  Inspect projects, sessions, models and background activity in a GTK window.
 """)
