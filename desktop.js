@@ -430,6 +430,7 @@ function renderCheck(){
   const can=probe.available&&!probe.demo&&!probe.custom&&probe.models.includes(target);
   const disabledReason=probe.demo?lang('演示模式不发送请求。','Live sampling is disabled in demo mode.'):
     probe.custom?lang('自定义 CODEX_HOME 下仅支持离线评分。','Custom CODEX_HOME uses offline scoring only.'):
+    !probe.available && probe.models.length?lang('数字抽检需要 Node.js 24，安装后请重启应用。','For numerical checks install Node.js 24 and reopen the app.'):
     !probe.available?lang('抽检可选。请安装 Node.js 24 并运行 python3 scripts/install_fingerprint.py。','Optional. Install Node.js 24 and run python3 scripts/install_fingerprint.py.'):
     lang('指纹库没有相应型号。','No supported target in this selection.');
   const status=flagged.length?lang('发现记录差异','Review differences'):matched?lang('设置与记录的型号一致','Recorded models match'):lang('可核对记录不足','Insufficient evidence');

@@ -176,10 +176,30 @@ def archive_paths(home):
 
 def anchor(f, offset):
     # Only persist a digest of the two boundaries, never log text.
-    head = os.pread(f.fileno(), min(2048,offset), 0)
-    size = min(4096,offset)
-    tail = os.pread(f.fileno(),size,offset-size)
-    return hashlib.sha256(head+tail).digest()
+    saved = f.tell()
+    try:
+        f.seek(0)
+        head = f.read(min(2048, offset))
+        size = min(4096, offset)
+        f.seek(offset - size)
+        return hashlib.sha256(head + f.read(size)).digest()
+    finally:
+        f.seek(saved)
+
+def read_archive(source, path, state, parser):
+    if sys.platform.startswith('linux'):
+        with subprocess.Popen(['/usr/bin/zstd','-qdc'],stdin=source,
+                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
+            parser(proc.stdout,path,state,None)
+        if proc.returncode:
+            raise OSError('incomplete archive')
+    else:
+        from backports import zstd
+        try:
+            with zstd.open(source, 'rb') as stream:
+                parser(stream,path,state,None)
+        except (EOFError, zstd.ZstdError) as exc:
+            raise OSError('incomplete archive') from exc
 
 def scan(paths, filename, parser, counts):
     seen=set()
@@ -199,7 +219,8 @@ def scan(paths, filename, parser, counts):
             with source:
                 seen.add(key)
                 st=os.fstat(source.fileno())
-                ident=(st.st_dev, st.st_ino)
+                ident=(st.st_dev, st.st_ino & ((1 << 63) - 1))
+                changed=st.st_mtime_ns if os.name=='nt' else st.st_ctime_ns
                 size=st.st_size
                 packed=path.suffix==".zst"
                 if packed: counts["archives"]=counts.get("archives",0)+1
@@ -209,7 +230,7 @@ def scan(paths, filename, parser, counts):
                 state={"rows":[], "bad":0}
                 if cached and cached[:2]==ident:
                     off,stamp,guard,blob=cached[2:]
-                    if (size==off and st.st_ctime_ns==stamp) or (not packed and size>off and anchor(source,off)==guard):
+                    if (size==off and changed==stamp and anchor(source,off)==guard) or (not packed and size>off and anchor(source,off)==guard):
                         try:
                             state=json.loads(zlib.decompress(blob))
                             mode="hits" if size==off else "append"
@@ -221,11 +242,7 @@ def scan(paths, filename, parser, counts):
                     source.seek(pos)
                     if packed:
                         try:
-                            with subprocess.Popen(['/usr/bin/zstd','-qdc'],stdin=source,
-                                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
-                                parser(proc.stdout,path,state,None)
-                            if proc.returncode:
-                                raise OSError('incomplete archive')
+                            read_archive(source,path,state,parser)
                         except OSError:
                             counts['failedArchives']=counts.get('failedArchives',0)+1
                             continue
@@ -235,7 +252,7 @@ def scan(paths, filename, parser, counts):
                     counts["bytes"]+=size-pos
                     data=zlib.compress(json.dumps(state,ensure_ascii=False,separators=(",",":")).encode(),2)
                     db.execute("insert or replace into logs values(?,?,?,?,?,?,?)",
-                               (key,*ident,stop,st.st_ctime_ns,anchor(source,stop),data))
+                               (key,*ident,stop,changed,anchor(source,stop),data))
                 yield state
         db.executemany("delete from logs where k=?",[(k,) for k in keys-seen])
 

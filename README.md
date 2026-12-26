@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [统计口径](docs/metrics.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**哪次对话用了这么多 Token？** 在 Linux 桌面上，从一天的用量峰值追到项目、会话和单轮请求，看看是输入变长了、模型调用变多了，还是后台在做其他工作。
+**哪次对话用了这么多 Token？** 在 Windows、Linux 或 macOS 上，从一天的用量峰值追到项目、会话和单轮请求，看看是输入变长了、模型调用变多了，还是后台在做其他工作。
 
 Codex Lens 是独立的社区项目，基于 [Codex Ledger](https://github.com/ctdaniel/codex-ledger) 开发。主看板直接读取本机日志，不启动 HTTP 服务。无需 API Key 即可浏览已有记录。
 
@@ -10,7 +10,18 @@ Codex Lens 是独立的社区项目，基于 [Codex Ledger](https://github.com/c
 
 *截图来自内置演示模式。会话名、模型分布和额度数字均为虚构。*
 
-## 先看演示
+## [下载安装包](https://github.com/ZHOUFUXING123/codex-lens/releases/latest)
+
+| 系统 | 在 Assets 中选择 | 安装 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | Windows-x64.exe | 双击安装，从开始菜单打开。需要 WebView2 |
+| Ubuntu 24.04 / 兼容 Debian 桌面 | _all.deb | 用软件安装器打开，点击安装 |
+| Mac（Apple 芯片） | macOS-arm64.dmg | 打开后拖进「应用程序」 |
+| Mac（Intel） | macOS-x64.dmg | 打开后拖进「应用程序」 |
+
+Windows 未做发行商签名，Mac 仅本地签名，未公证。系统可能警告或阻止启动。下载包与 SHA256SUMS.txt 在同一页。启动后读取当前用户目录下的 `.codex`，不跨设备同步。Windows 与 WSL 的用户目录各自独立。桌面辅助日志的可用性取决于客户端版本和存放位置。
+
+## Linux 源码运行与演示
 
 适用于 Linux 图形桌面，已在 Ubuntu 上测试。需要 Python 3.11 或更高版本、PyGObject、GTK 3、WebKitGTK 4.1。以下为 Ubuntu 24.04 的安装示例。
 
@@ -53,7 +64,7 @@ cd codex-lens
 
 ## 可选的数字指纹抽检
 
-本地型号核对默认可用。需要数字样本评分时，再安装 Node.js 24 并执行以下命令，完成后重新打开应用。
+本地型号核对默认可用。数字评分另需 Node.js 24。安装包已带评分数据，安装 Node 后重启应用即可。仅源码用户需要执行以下命令。
 
 ```bash
 python3 scripts/install_fingerprint.py

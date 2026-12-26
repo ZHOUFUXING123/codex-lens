@@ -35,6 +35,7 @@ class PublicBuildTests(unittest.TestCase):
             self.assertFalse(data['supplement']['background'])
             self.assertTrue(list(Path(d,'cache','codex-lens').glob('*/ledger-v3.sqlite')))
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux application menu')
     def test_desktop_entry_uses_selected_checkout(self):
         import shortcut
         entry = shortcut.desktop_entry(Path('/tmp/demo folder/50%'))

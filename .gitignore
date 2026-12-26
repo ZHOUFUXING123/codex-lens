@@ -17,3 +17,7 @@ zoom.txt
 .venv/
 .vscode/
 .idea/
+
+build/
+dist/
+*.spec

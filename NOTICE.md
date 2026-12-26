@@ -10,6 +10,6 @@ This edition adds a GTK/WebKit host, incremental and compressed history, supplem
 
 The optional installer retrieves [lmfpd](https://www.npmjs.com/package/lmfpd) version `0.0.1798136798414` from npm. The source project is [Ikaleio/dubias](https://github.com/Ikaleio/dubias). Copyright © 2026 xqy2006. See [the MIT notice](fingerprint/LICENSE).
 
-The installer extracts the scoring modules, detector and license. It reduces the model index to the fields used by the local scorer. Downloaded assets stay in the ignored fingerprint/vendor directory. Neither the model bank nor an npm runtime is bundled.
+The installer extracts the scoring modules, detector and license. It reduces the model index to the fields used by the local scorer. Downloaded assets stay in the ignored fingerprint/vendor directory. Desktop installers include the verified detector, its reduced index, scoring modules and MIT license. The full model bank and Node.js runtime are excluded.
 
 The manual sampling workflow was inspired by [zhaotingding/Astra Take Me Away](https://github.com/zhaotingding/Astra_Take_me_away). That application is not bundled.

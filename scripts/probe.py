@@ -1,5 +1,5 @@
 """Manual, isolated sampling. Never dispatch from the report/refresh path."""
-import json, os, re, shutil, subprocess, tempfile, threading
+import json, os, sys, re, shutil, subprocess, tempfile, threading
 from datetime import datetime
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -18,7 +18,11 @@ QUESTIONS=[
     'Write 317 integers between 1 and 355 inclusive. Pick each entry independently, allowing repeats. Avoid sorting, counting, regular steps or repeating patterns. Use no tools. Reply with just the integers separated by spaces.',
     '给出 329 个整数，每个都从 1 至 355（含两端）中单独选取。可以重复，不要递增递减、去重或循环排列。不调用工具。直接从第一个数字开始，只用空格分隔。'
 ]
+if sys.platform=='darwin':
+    os.environ['PATH']=os.environ.get('PATH','/usr/bin:/bin')+':/opt/homebrew/bin:/usr/local/bin'
 NODE=shutil.which('node')
+FLAGS=getattr(subprocess,'CREATE_NO_WINDOW',0)
+SYSTEM={k:v for k,v in os.environ.items() if k in ('SYSTEMROOT','WINDIR','TEMP','TMP')}
 CLI=Path(shutil.which('codex') or Path.home()/'.local/bin/codex')
 
 def validate(text,n):
@@ -35,7 +39,7 @@ def score(samples):
     node=NODE
     if not node or not SUPPORTED: return {'error':'engine'}
     proc=subprocess.run([node,'--permission','--allow-fs-read='+str(BANK),'score.mjs'],
-        input=json.dumps(out).encode(),cwd=BANK,capture_output=True,timeout=20,env={'LANG':'C.UTF-8'})
+        input=json.dumps(out).encode(),cwd=BANK,capture_output=True,timeout=20,env={**SYSTEM,'LANG':'C.UTF-8'},creationflags=FLAGS)
     if proc.returncode: return {'error':'engine'}
     result=json.loads(proc.stdout)
     if not result.get('top'): return {'error':'samples'}
@@ -50,10 +54,10 @@ def sample(model, effort, index, cancel):
                 'features.plugins=false','features.memories=false','features.multi_agent=false',
                 'features.multi_agent_v2=false','model_reasoning_effort='+json.dumps(effort)):
         args.extend(['-c',cfg])
-    env={k:v for k,v in os.environ.items() if k in ('HOME','USER','PATH','LANG','XDG_RUNTIME_DIR',
+    env={k:v for k,v in os.environ.items() if k in ('HOME','USER','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','LANG','XDG_RUNTIME_DIR',
         'DBUS_SESSION_BUS_ADDRESS','HTTPS_PROXY','HTTP_PROXY','https_proxy','http_proxy','NO_PROXY','no_proxy')}
     with tempfile.TemporaryDirectory(prefix='ledger-sample-') as tmp:
-        with subprocess.Popen(args+['-'],cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+        with subprocess.Popen(args+['-'],cwd=tmp,env={**SYSTEM,**env},creationflags=FLAGS,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL) as proc:
             output=b""
             data=QUESTIONS[index].encode()

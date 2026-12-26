@@ -49,12 +49,15 @@ class TestChannels(unittest.TestCase):
         r,q,s=self.scan()
         self.assertEqual([(v['turnId'],v.get('agent')) for v in r],[('t',True),('t',None)])
         self.assertEqual(len(s.extra['_known']),2)
-    @unittest.skipUnless(shutil.which('zstd'),'no zstd')
     def test_archive(self):
         raw=head('a')+usage('abc')
         self.a.write_bytes(raw)
         z=self.b.with_suffix('.jsonl.zst')
-        z.write_bytes(subprocess.check_output(['zstd','-qc'],input=raw))
+        if sys.platform.startswith('linux'):
+            z.write_bytes(subprocess.check_output(['zstd','-qc'],input=raw))
+        else:
+            from backports import zstd
+            z.write_bytes(zstd.compress(raw))
         self.assertEqual(len(self.scan()[0]),1)
         self.a.unlink()
         r,q,s=self.scan()
@@ -98,6 +101,7 @@ class TestChannels(unittest.TestCase):
             result=probe.run('gpt-6.3-astra','high',threading.Event(),progress.append)
             self.assertEqual((len(result['top']),call.call_count,result['tokens'],progress),(3,3,369,[1,2,3]))
             self.assertNotIn(samples[0],json.dumps(result))
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux fake CLI executable')
     def test_cli_protocol(self):
         cli=self.home/'fake-codex'
         cli.write_text("""#!/usr/bin/python3

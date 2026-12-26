@@ -2,7 +2,7 @@
 from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
-import json, os, re, sqlite3
+import json, os, re, sqlite3, sys
 from ledger import iso_dt, safe_int
 
 FIELDS = ('input','cached','output','reasoning','total')
@@ -87,8 +87,10 @@ def desktop_usage(root,cache,scan):
     counts={'hits':0,'append':0,'full':0,'bytes':0,'bad':0,'copies':0}
     rows=[]
     seen=set()
-    if root and root.is_dir():
-        for data in scan(root.rglob('*.log'),cache/'desktop-v3.sqlite',parse_desktop,counts):
+    if root:
+        roots = [root] if isinstance(root, Path) else root
+        paths = {p for folder in roots if folder.is_dir() for p in folder.rglob('*.log')}
+        for data in scan(paths,cache/'desktop-v3.sqlite',parse_desktop,counts):
             counts['bad']+=data['bad']
             for r in data['rows']:
                 key=tuple(sorted(r.items()))
@@ -107,7 +109,13 @@ def index_rows(home,file,query):
 
 def extend(extra,home,cache,scan):
     known=extra.pop('_known')
-    root=Path(os.environ.get('XDG_STATE_HOME') or Path.home()/'.local/state')/'codex/logs'
+    root=[Path(os.environ.get('XDG_STATE_HOME') or Path.home()/'.local/state')/'codex/logs']
+    if sys.platform=='darwin':
+        root += [Path.home()/'Library/Logs'/name for name in ('com.openai.codex','Codex')]
+    elif sys.platform=='win32' and os.environ.get('LOCALAPPDATA'):
+        local=Path(os.environ['LOCALAPPDATA'])
+        root.append(local/'Codex/Logs')
+        root.extend((local/'Packages').glob('OpenAI.Codex_*/LocalCache/Local/Codex/Logs'))
     extra['background'],extra['desktop']=desktop_usage(root if home==(Path.home()/'.codex').resolve() else None,cache,scan)
     extra['missing']=[]
     history=defaultdict(set)
